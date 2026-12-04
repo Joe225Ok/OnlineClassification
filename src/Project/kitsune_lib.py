@@ -19,6 +19,7 @@ DATA_DIR = Path("data")
 TRACK_DIR = DATA_DIR / "tracks"
 MODEL_DIR = DATA_DIR / "models_v2"
 RESULT_DIR = DATA_DIR / "results"
+UNIT_HASHES = "unit_sha256.json"  # in artifacts/<track>/: SHA-256 of each exported unit.joblib
 for d in (TRACK_DIR, MODEL_DIR, RESULT_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
@@ -206,6 +207,15 @@ def weights_digest(state):
     return digest(np.array(names), *[state[k].detach().cpu().numpy() for k in names])
 
 
+def file_sha256(path):
+    """SHA-256 of a file's bytes, as hex (export_artifacts.py records it for each unit.joblib; infer.py checks it)."""
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
 def check_unit(unit, state, where):
     """A unit (temperatures, OOD detectors fitted on one model's hidden states, cut-offs) is valid only with the model
     weights it was built from: stop if `state` is any other model."""
@@ -256,7 +266,7 @@ def fit_gru(name, x_train, y_train, x_val, y_val, hidden, layers, seed=SEED, log
     fingerprint = training_fingerprint(model_class, x_train.shape[-1], hidden, layers, seed,
                                        digest(x_train, y_train, x_val, y_val), rows)
     if path.exists():
-        saved = torch.load(path)
+        saved = torch.load(path, weights_only=True)
         check_fingerprint(saved.get("fingerprint"), fingerprint, path)
         model.load_state_dict(saved["state"])
         return model, saved["val_loss"]
@@ -301,7 +311,7 @@ def load_gru(name, n_inputs, hidden, layers, rows):
     path = MODEL_DIR / f"{name}.pt"
     if not path.exists():
         raise FileNotFoundError(f"{path} is missing: run the stage that trains it first (stage 2 for the final models)")
-    saved = torch.load(path)
+    saved = torch.load(path, weights_only=True)
     stored = saved.get("fingerprint")
     expected = {"model class": OnlineGRU.__name__, "inputs": int(n_inputs), "hidden": int(hidden), "layers": int(layers),
                 "training version": TRAINING_VERSION, "rows": rows}

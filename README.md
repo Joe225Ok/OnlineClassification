@@ -237,6 +237,9 @@ The capture is parsed and segmented as the training data was and classified with
 The unit (temperatures, OOD detectors, cut-offs) records the hash of the model weights it was built for; `infer.py`
 refuses an artifact folder whose model, unit and config do not match, and warns when torch, scikit-learn or numpy differ
 from the versions the model was exported with.
+`unit.joblib` is a pickle, and loading a pickle can run code. So `infer.py` loads it only if its SHA-256 is the one the
+export recorded in `artifacts/<track>/unit_sha256.json` of this project. For a model exported elsewhere, give the list
+that came with it with `--trusted-hashes`, but only if you trust where it came from.
 
 `Artificial Intelligence (AI) Disclosure`
 During the preparation of this work, the author used Claude Opus 5.5 (Anthropic) to generate initial boilerplate code. The research methodology and design were developed by the author. All AI-generated code was reviewed, revised, and validated by the author, who takes full responsibility for the final code and the content of this work.

@@ -85,7 +85,8 @@ class Pipeline:
                     (self.root / Path(n).name).write_bytes(z.read(n))
         argv = sys.argv
         sys.argv = ["infer.py", str(self.root / "Mirai_pcap.pcap.gz"), "--labels", str(self.root / "Mirai_labels.csv.gz"),
-                    "--artifacts", str(self.root / "artifacts"), "--out", str(self.root / "mirai_answers.csv")]
+                    "--artifacts", str(self.root / "artifacts"), "--out", str(self.root / "mirai_answers.csv"),
+                    "--trusted-hashes", str(self.root / "artifacts" / "A" / kl.UNIT_HASHES)]  # the list this export wrote
         try:
             self.run("infer")
         finally:

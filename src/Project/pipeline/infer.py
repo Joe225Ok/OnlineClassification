@@ -8,6 +8,10 @@ The capture (PCAP or PCAPNG, optionally gzipped) is parsed into flows and cut in
 data was. Each segment gets one answer: High (block), Low (benign for this segment), Medium (not sure) or OOD (unlike the
 training traffic to the Isolation Forest or the Mahalanobis detector), and the packet it came at. Labels, if given, are one 0/1 per packet in file order (a header row
 and index columns are allowed; the last column is used). Output: one row per segment in a CSV, and a summary.
+
+unit.joblib is a pickle, and loading a pickle can run code. So infer.py loads a unit only if its SHA-256 is the one
+export_artifacts.py recorded in this project's artifacts/<track>/unit_sha256.json (or in the list given with
+--trusted-hashes).
 """
 import argparse
 import gzip
@@ -30,25 +34,47 @@ import kitsune_lib as kl
 CHUNK = 20_000  # segments scored at a time, so memory stays small on large captures
 
 
+def existing_file(value, what):
+    """A path given on the command line, resolved; stops unless it names an existing file."""
+    path = Path(value).resolve()
+    if not path.is_file():
+        raise SystemExit(f"{what} not found or not a file: {value}")
+    return path
+
+
 def open_capture(path):
-    raw = open(path, "rb")
+    raw = open(existing_file(path, "capture"), "rb")
     stream = gzip.open(raw) if raw.read(2) == b"\x1f\x8b" else None
     raw.seek(0)
     return io.BufferedReader(stream if stream is not None else raw)
 
 
 def read_labels(path):
-    opener = gzip.open if Path(path).suffix == ".gz" else open
+    path = existing_file(path, "labels")
+    opener = gzip.open if path.suffix == ".gz" else open
     with opener(path, "rb") as f:
         labels = pd.read_csv(f, header=None, low_memory=False).iloc[:, -1]
     return pd.to_numeric(labels, errors="coerce").dropna().to_numpy(dtype=np.int8)
+
+
+def check_trusted(unit_path, hash_list, key):
+    """Stops unless the SHA-256 of unit_path is the one export_artifacts.py recorded for `key` (track/model) in
+    hash_list. unit.joblib is a pickle, and loading a pickle can run code, so a unit that this project did not export
+    is refused before it is loaded."""
+    hashes = kl.load_json(hash_list) if Path(hash_list).is_file() else {}
+    if key not in hashes:
+        raise SystemExit(f"{hash_list} has no hash for {key}: export the model with pipeline/export_artifacts.py, or "
+                         f"give the hash list that came with it (--trusted-hashes)")
+    if kl.file_sha256(unit_path) != hashes[key]:
+        raise SystemExit(f"{unit_path} is not the unit exported for {key} (its SHA-256 differs from {hash_list}): "
+                         f"not loaded")
 
 
 def load_artifact(folder):
     """The model, its unit and its config from one artifact folder. Stops unless the three belong together (the unit and
     the config name the hash of these weights); warns when a library differs from the versions it was exported with."""
     import sklearn
-    saved = torch.load(folder / "model.pt")
+    saved = torch.load(folder / "model.pt", weights_only=True)
     net = kl.OnlineGRU(saved["n_inputs"], saved["hidden"], saved["layers"])
     net.load_state_dict(saved["state"])
     unit, config = joblib.load(folder / "unit.joblib"), kl.load_json(folder / "config.json")
@@ -92,9 +118,13 @@ def main():
     ap.add_argument("--K", type=int, default=kl.L, choices=kl.K_REPORT, help="last packet at which a Low answer is given")
     ap.add_argument("--artifacts", default=str(ROOT / "artifacts"))
     ap.add_argument("--out", help="output CSV (default: runs/inference/<capture>_<track>_<model>_K<K>.csv)")
+    ap.add_argument("--trusted-hashes", help="the unit hashes export_artifacts.py wrote with the artifacts "
+                    "(default: this project's artifacts/<track>/unit_sha256.json, wherever --artifacts points)")
     args = ap.parse_args()
 
     folder = Path(args.artifacts) / args.track / args.model
+    hash_list = args.trusted_hashes or ROOT / "artifacts" / args.track / kl.UNIT_HASHES
+    check_trusted(folder / "unit.joblib", hash_list, f"{args.track}/{args.model}")
     net, unit, config = load_artifact(folder)
     t0 = time.time()
     with open_capture(args.capture) as stream:

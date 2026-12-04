@@ -126,6 +126,14 @@ def test_open_capture_reads_plain_and_gzipped_files_alike(tmp_path, infer):
         assert a.read() == b.read() == raw
 
 
+def test_infer_stops_on_a_capture_or_labels_path_that_is_not_a_file(tmp_path, infer):
+    for read in (infer.open_capture, infer.read_labels):
+        with pytest.raises(SystemExit, match="not found or not a file"):
+            read(tmp_path / "missing.pcap")
+        with pytest.raises(SystemExit, match="not found or not a file"):
+            read(tmp_path)  # a folder
+
+
 def test_read_labels_takes_the_last_column_and_skips_a_header(tmp_path, infer):
     (tmp_path / "with_header.csv").write_text(",x\n0,0\n1,1\n2,1\n")
     (tmp_path / "bare.csv.gz").write_bytes(gzip.compress(b"0\n1\n1\n"))
@@ -208,6 +216,25 @@ def test_export_writes_artifacts_infer_can_load(stage3_outputs, infer):
         net, unit, _ = infer.load_artifact(folder)
         assert kl.weights_digest(net.state_dict()) == unit["model weights"] == config["model weights"]
     assert not list((stage3_outputs / "artifacts" / "T").glob("*.tmp"))  # temporary folders swapped in, none left
+
+
+def test_export_records_unit_hashes_that_infer_checks_before_loading(stage3_outputs, infer):
+    load_script("export_artifacts").export("T", out_root=stage3_outputs / "artifacts")
+    track = stage3_outputs / "artifacts" / "T"
+    hashes = kl.load_json(track / kl.UNIT_HASHES)
+    assert set(hashes) == {"T/main", "T/no_testbed"}
+    for key, sha in hashes.items():
+        unit = track / key.split("/")[1] / "unit.joblib"
+        assert sha == kl.file_sha256(unit)
+        infer.check_trusted(unit, track / kl.UNIT_HASHES, key)  # the exported unit is accepted
+    with pytest.raises(SystemExit, match="no hash for T/other"):
+        infer.check_trusted(track / "main" / "unit.joblib", track / kl.UNIT_HASHES, "T/other")
+    with pytest.raises(SystemExit, match="no hash for T/main"):
+        infer.check_trusted(track / "main" / "unit.joblib", stage3_outputs / "no_such_list.json", "T/main")
+    changed = track / "main" / "unit.joblib"
+    changed.write_bytes(changed.read_bytes() + b"x")  # one byte more: no longer the exported unit
+    with pytest.raises(SystemExit, match="SHA-256 differs"):
+        infer.check_trusted(changed, track / kl.UNIT_HASHES, "T/main")
 
 
 def test_export_refuses_a_unit_built_for_other_weights(stage3_outputs):

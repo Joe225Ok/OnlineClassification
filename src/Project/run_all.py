@@ -90,8 +90,10 @@ def record_environment(folder, logs, env, jobs, threads):
     the logs, since a partial run rewrites the file. Run as a child with the steps' environment, so the thread pools
     it reports are those the steps get. A failure here only warns: it must not stop the run."""
     target = folder / "environment.txt"
-    cmd = [sys.executable, str(ROOT / "environment.py"), "--jobs", str(jobs), "--threads", threads,
-           "--command", " ".join(["python", "run_all.py", *sys.argv[1:]]), "--out", str(target)]
+    cmd = [sys.executable, str(ROOT / "environment.py"), "--out", str(target)]
+    # the run's settings go as text in the environment, not as arguments; environment.py only records them
+    env = {**env, "RUN_ALL_JOBS": str(jobs), "RUN_ALL_THREADS": str(threads),
+           "RUN_ALL_COMMAND": " ".join(["python", "run_all.py", *sys.argv[1:]])}
     r = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True)
     if r.returncode != 0:
         print(f"warning: {target} not written ({(r.stderr or r.stdout).strip().splitlines()[-1:]})", flush=True)

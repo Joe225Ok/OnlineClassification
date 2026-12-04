@@ -233,7 +233,7 @@ def test_model_saved_before_fingerprints_is_used_with_a_warning(tiny):
     import torch
     folder, x, y = tiny
     kl.fit_gru("old", x, y, x, y, hidden=4, layers=1)
-    saved = torch.load(folder / "old.pt")
+    saved = torch.load(folder / "old.pt", weights_only=True)
     del saved["fingerprint"]  # as the models saved before this change
     torch.save(saved, folder / "old.pt")
     with pytest.warns(UserWarning, match="cannot be checked"):
@@ -325,7 +325,7 @@ def test_fit_gru_takes_the_model_class_without_changing_the_default(tiny):
     _, x, y = tiny
     model, _ = kl.fit_gru("variant", x, y, x, y, hidden=4, layers=1, model_class=Variant)
     assert type(model) is Variant and kl.OnlineGRU is not Variant  # nothing patched in kitsune_lib
-    assert torch.load(kl.MODEL_DIR / "variant.pt")["fingerprint"]["model class"] == "Variant"
+    assert torch.load(kl.MODEL_DIR / "variant.pt", weights_only=True)["fingerprint"]["model class"] == "Variant"
     with pytest.raises(RuntimeError, match="other inputs"):  # the same file read as the default class is refused
         kl.fit_gru("variant", x, y, x, y, hidden=4, layers=1)
 

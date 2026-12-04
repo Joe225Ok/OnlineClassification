@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 # Third-party packages the project imports (pyarrow: pandas reads and writes parquet with it)
 PROJECT_IMPORTS = ["dpkt", "joblib", "matplotlib", "numpy", "pandas", "pyarrow", "scipy", "sklearn", "torch", "xgboost"]
@@ -87,8 +88,13 @@ def memory_gb():
         return (int(out) / 2**30, None) if out.isdigit() else (None, None)
     else:
         try:
+            info = {}
             with open("/proc/meminfo") as f:
-                info = dict(re.findall(r"(\w+):\s+(\d+) kB", f.read()))
+                for line in f.read().splitlines():  # "MemTotal:       16314232 kB"
+                    key, _, rest = line.partition(":")
+                    value = rest.split()
+                    if len(value) == 2 and value[1] == "kB" and value[0].isdigit():
+                        info[key.strip()] = value[0]
             return int(info["MemTotal"]) / 2**20, int(info["MemAvailable"]) / 2**20
         except (OSError, KeyError):
             pass
@@ -181,16 +187,28 @@ def describe(jobs=None, threads=None, command=None):
     return "\n".join(out) + "\n"
 
 
+def output_path(value):
+    """The --out path, resolved; stops unless it is a .txt file in a folder that exists."""
+    path = Path(value).resolve()
+    if path.suffix != ".txt" or path.is_dir() or not path.parent.is_dir():
+        raise SystemExit(f"--out must be a .txt file in an existing folder: {value}")
+    return path
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--jobs", type=int)
     ap.add_argument("--threads", type=int)
-    ap.add_argument("--command", help="the run_all.py command line, recorded as is")
-    ap.add_argument("--out", help="write here instead of printing")
+    ap.add_argument("--out", help="write here (a .txt file) instead of printing")
     args = ap.parse_args()
-    text = describe(args.jobs, args.threads, args.command)
-    if args.out:
-        with open(args.out, "w", encoding="utf-8") as f:
+    out = output_path(args.out) if args.out else None  # checked first: describe() takes a few seconds
+    # run_all.py passes its settings and command line in RUN_ALL_JOBS, RUN_ALL_THREADS and RUN_ALL_COMMAND, to be
+    # recorded as is (as text, never run)
+    jobs = args.jobs if args.jobs is not None else os.environ.get("RUN_ALL_JOBS")
+    threads = args.threads if args.threads is not None else os.environ.get("RUN_ALL_THREADS")
+    text = describe(jobs, threads, os.environ.get("RUN_ALL_COMMAND"))
+    if out:
+        with open(out, "w", encoding="utf-8") as f:
             f.write(text)
     else:
         sys.stdout.write(text)

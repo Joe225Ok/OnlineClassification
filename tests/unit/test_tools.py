@@ -128,6 +128,8 @@ def fake_run(tmp_path, monkeypatch):
     FakeStep.started, FakeStep.behaviour = [], {}
 
     def record(cmd, cwd, env, capture_output, text):
+        assert env["RUN_ALL_COMMAND"].startswith("python run_all.py")  # the settings go as text, not as arguments
+        assert env["RUN_ALL_JOBS"].isdigit() and env["RUN_ALL_THREADS"].isdigit() and "--jobs" not in cmd
         out = Path(cmd[cmd.index("--out") + 1])
         out.write_text("environment\n", encoding="utf-8")
         return subprocess.CompletedProcess(cmd, 0, "", "")
@@ -208,6 +210,20 @@ def test_environment_main_writes_the_record(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["environment.py"])
     environment.main()
     assert "## Machine" in capsys.readouterr().out
+
+
+def test_environment_main_records_the_run_all_command_and_checks_out(tmp_path, monkeypatch):
+    out = tmp_path / "environment.txt"
+    for var, value in (("RUN_ALL_COMMAND", "python run_all.py --jobs 2"), ("RUN_ALL_JOBS", "2"), ("RUN_ALL_THREADS", "4")):
+        monkeypatch.setenv(var, value)
+    monkeypatch.setattr(sys, "argv", ["environment.py", "--out", str(out)])
+    environment.main()
+    assert ("run_all.py: 2 step(s) at a time, 4 CPU threads per step; command: python run_all.py --jobs 2"
+            in out.read_text(encoding="utf-8"))
+    for bad in (tmp_path / "environment.py", tmp_path / "no_such_folder" / "environment.txt", tmp_path):
+        monkeypatch.setattr(sys, "argv", ["environment.py", "--out", str(bad)])
+        with pytest.raises(SystemExit, match="--out must be a .txt file"):
+            environment.main()
 
 
 def test_run_returns_nothing_for_a_missing_command():

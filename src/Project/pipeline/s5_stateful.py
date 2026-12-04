@@ -126,7 +126,7 @@ def train_stateful(name):
     fingerprint = kl.training_fingerprint(OnlineGRU, len(cols), hidden, layers, SEED,
                                           kl.digest(x, y, n, keys, split == "train", split == "val"))  # + TRAINING_VERSION
     if path.exists():
-        saved = torch.load(path)
+        saved = torch.load(path, weights_only=True)
         kl.check_fingerprint(saved.get("fingerprint"), fingerprint, path)
         net.load_state_dict(saved["state"])
         return net
@@ -162,6 +162,7 @@ def train_stateful(name):
             if stale >= PATIENCE:
                 break
     net.load_state_dict(best_state)
+    net.eval()  # training is over: evaluation mode from here on (read_flows and kl.predict also set it)
     seconds = time.time() - t0
     torch.save({"state": best_state, "val_loss": best, "weight": weight, "epochs": epoch + 1, "seconds": seconds,
                 "fingerprint": fingerprint}, path)

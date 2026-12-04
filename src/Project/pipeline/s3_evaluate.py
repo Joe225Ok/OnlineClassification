@@ -199,6 +199,25 @@ show(per_type[["attack segments", "attacks blocked", "attacks called benign", "M
 
 
 # %%
+# The same table for the model without TTL, destination port and IAT (own variable names: later cells use `out` of the main model)
+nt_unit = units[selection["models"]["without TTL, destination port and IAT"][0]]
+nt_out, nt_packets = decide(nt_unit, "test", L)
+nt_rows = []
+for nt_view, nt_vm in [("all", np.ones(len(nt_out), bool)), ("unseen", nt_unit["unseen"]["test"])]:
+    for nt_capture in CAPTURES:
+        nt_m = nt_vm & (capture_of == nt_capture)
+        if not nt_m.any():
+            continue
+        nt_rows.append({"view": nt_view, "attack type": nt_capture,
+                        **known_metrics(nt_out[nt_m], nt_unit["y"]["test"][nt_m], nt_packets[nt_m])})
+per_type_nt = pd.DataFrame(nt_rows).set_index(["view", "attack type"])
+for nt_view in ["all", "unseen"]:  # every attack type weighs the same in the average
+    per_type_nt.loc[(nt_view, "average across types"), :] = per_type_nt.loc[nt_view].mean(numeric_only=True)
+per_type_nt.to_csv(OUT / f"{TRACK}_no_testbed_per_attack_type.csv")
+show(per_type_nt[["attack segments", "attack: High", "attacks blocked", "mean packets to block", "block precision"]].round(4))
+
+
+# %%
 # Drift: four time slices of each capture's test period
 rank = pd.Series(start_of).groupby(capture_of).rank(pct=True).to_numpy()
 slice_of = np.minimum((rank * 4).astype(int), 3) + 1

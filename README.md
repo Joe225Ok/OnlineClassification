@@ -109,6 +109,39 @@ python run_all.py --yes           # unattended: answer yes to the overwrite ques
 
 A single stage also runs on its own, with the project folder as working directory: `TRACK=A python pipeline/s3_evaluate.py`.
 
+### What changes between runs
+
+With the same trained models and the same number of CPU threads, a rerun gives the same results, byte for byte.
+`run_all.py --jobs 2` gives each step 4 CPU threads, as in the published run.
+
+Some outputs are not results but measurements of how long the code takes to run. They are read from the computer's
+clock while the code runs, so they differ on every run, even on the same machine with the same data and the same code.
+The time measured depends on:
+- the CPU: its model, number of cores and speed;
+- the CPU's clock speed at that moment, which changes with the power plan, battery or mains power, turbo boost, and
+  slowing down when the CPU gets hot;
+- other programs running at the same time, and how the operating system shares the CPU between them;
+- what is already in memory and in the CPU caches, so a first run is often slower than the next one;
+- the number of threads, and other steps running in parallel with `--jobs`.
+
+These outputs are:
+- `data/results/<track>_deployment_cost.json`: inference time per packet and packets per second, measured during
+  stage 3. Read them as an order of magnitude, not as exact values. The report uses the values of the published run.
+- `data/models_v2/training_times.csv` and the time stored with each trained model: GRU training time, written only
+  when a model is trained.
+- `runs/logs/run_all_times.csv`: the time each step took.
+
+`data/results/environment.txt` also changes on every run: it records the date, machine, thread settings and package
+versions of the run, and `run_all.py` keeps a dated copy in `runs/logs/`. To compare timings between runs, use the
+same machine, on mains power, with no other heavy programs running.
+
+The decision times in `data/results/<track>_decision_time.csv` are different: they are traffic time, computed from the
+packet timestamps, not from the clock, so they repeat exactly.
+
+A different number of threads can change the last digits of the results, because it changes the order of the
+floating-point sums. Another CPU, operating system or PyTorch release can also cause small differences (see the
+limitation under Tests).
+
 ### What a run overwrites
 
 Trained models (`data/models_v2/*.pt`), the parsed data of stage 0 and the baseline probabilities are caches: a stage

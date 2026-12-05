@@ -43,10 +43,11 @@ def existing_file(value, what):
 
 
 def open_capture(path):
-    raw = open(existing_file(path, "capture"), "rb")
-    stream = gzip.open(raw) if raw.read(2) == b"\x1f\x8b" else None
-    raw.seek(0)
-    return io.BufferedReader(stream if stream is not None else raw)
+    """The capture as a buffered binary stream, gzipped or not. Closing it also closes the file."""
+    path = existing_file(path, "capture")
+    with open(path, "rb") as f:
+        gzipped = f.read(2) == b"\x1f\x8b"
+    return io.BufferedReader(gzip.open(path)) if gzipped else open(path, "rb")
 
 
 def read_labels(path):

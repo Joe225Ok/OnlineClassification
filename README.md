@@ -85,15 +85,18 @@ destination port and inter-arrival time). The full results are in `data/results/
 ## Reproducing
 
 Work on this project continues on the `main` branch, so its code and results may change. To reproduce the results as
-of 4 December 2026, use the release of that day: the tag `v2026-12-04` (branch `release/2026-12-04`). Its README
-gives the steps. The earlier release `v2026-11-27` has the same results, except the two per-attack-type tables of the
-model without the testbed-specific group (`A_no_testbed_per_attack_type.csv`, `B_no_testbed_per_attack_type.csv`),
-which it does not have. It also does not have the security fixes of 4 December 2026.
+of 4 December 2026, use the last release of that day: the tag `v2026-12-04_1` (branch `release/2026-12-04_1`). Its
+README gives the steps. The earlier release `v2026-12-04` has the same results, except two things. Its whole-flow
+tables (`A_whole_flow.csv`, `B_whole_flow.csv`) also score training and validation segments, not only test segments.
+It does not compute the 95% intervals of the model without the testbed-specific group (`A_no_testbed_bootstrap.csv`,
+`B_no_testbed_bootstrap.csv`). The release `v2026-11-27` has the same two differences. It also does not have the
+two per-attack-type tables of that model (`A_no_testbed_per_attack_type.csv`, `B_no_testbed_per_attack_type.csv`), or
+the security fixes of 4 December 2026.
 
 ```
 git clone https://github.com/Joe225Ok/OnlineClassification.git
 cd OnlineClassification
-git switch --detach v2026-12-04
+git switch --detach v2026-12-04_1
 ```
 
 Every random step uses `SEED = 0`. Dependencies are listed in `requirements.txt` at the repository root (`pip install -r requirements.txt`, Python 3.13). The environment the results were produced in (library versions, thread

@@ -169,6 +169,16 @@ pd.DataFrame(cis).to_csv(OUT / f"{TRACK}_bootstrap.csv")
 show(pd.DataFrame(cis))
 
 
+# %%
+# The same intervals for the model without TTL, destination port and IAT (its own unseen view, key "headers")
+nt_boot_unit = units[selection["models"]["without TTL, destination port and IAT"][0]]
+nt_boot_out, _ = decide(nt_boot_unit, "test", L)
+nt_cis = {view: flow_bootstrap(nt_boot_out[m], nt_boot_unit["y"]["test"][m], flow_key[m]) for view, m in
+          [("all", np.ones(len(nt_boot_out), bool)), ("unseen", nt_boot_unit["unseen"]["test"])]}
+pd.DataFrame(nt_cis).to_csv(OUT / f"{TRACK}_no_testbed_bootstrap.csv")
+show(pd.DataFrame(nt_cis))
+
+
 # %% [markdown]
 # ## Per attack type, with the average across types
 

@@ -22,7 +22,8 @@ REWRITES = {
                 "data/results/track_sizes.csv", "data/results/track_b_drops.csv", "data/figures/data_diagnostics.png"],
     "s2_models": ["data/results/{T}_gru_size.csv", "data/results/{T}_final_models.csv", "data/results/{T}_selection.json"],
     "s3_evaluate": ["data/models_v2/{T}_*_unit.joblib"] + [f"data/results/{{T}}_{n}" for n in (
-        "thresholds.csv", "pipeline.csv", "bootstrap.csv", "per_attack_type.csv", "drift.csv", "decision_time.csv",
+        "thresholds.csv", "pipeline.csv", "bootstrap.csv", "no_testbed_bootstrap.csv", "per_attack_type.csv", "no_testbed_per_attack_type.csv",
+        "drift.csv", "decision_time.csv",
         "forced_and_ceilings.csv", "calibration.csv", "reliability.csv", "cap_answers.csv", "held_out.csv",
         "ood_auroc.csv", "ood_detectors.csv", "baselines.csv", "baselines_forced.csv", "testbed_comparison.csv",
         "evasion.csv", "deployment_cost.json")],

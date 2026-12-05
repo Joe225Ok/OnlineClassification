@@ -173,15 +173,15 @@ show(sessions[["segments", "coverage", "attacks blocked", "block precision", "at
 # %% [markdown]
 # ## 3. Whole flows: memory reset vs carried
 #
-# Each flow is followed through this track's test period (its rows from the start of the test period of each capture), in
-# order. **reset**: every segment starts from empty memory, as in training. **carried**: each segment starts from the
+# Each flow is followed through this track's test segments (its test rows only), in order. A filter on time alone
+# would also take training and validation rows, since the benign and attack test periods of a capture start at
+# different times. **reset**: every segment starts from empty memory, as in training. **carried**: each segment starts from the
 # hidden state the previous segment of the flow left. Same model and unit, not retrained; carried memory is an inference
 # change only.
 
 
 # %%
-start_of_test = track.loc[part["test"]].groupby("capture")["start"].min()
-stream = track[track["start"] >= track["capture"].map(start_of_test)].sort_values(["capture", "flow", "start"], kind="stable").reset_index(drop=True)
+stream = track.loc[part["test"]].sort_values(["capture", "flow", "start"], kind="stable").reset_index(drop=True)
 stream["flow_key"] = stream.groupby(["capture", "flow"], sort=False).ngroup()
 stream["round"] = stream.groupby("flow_key").cumcount()
 x_s = load(X, stream["segment"].to_numpy(), stats, cols)
